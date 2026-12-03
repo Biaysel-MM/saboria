@@ -1,9 +1,9 @@
 <script setup>
+import { homeFor } from '../../utils/floor.js'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../../stores/auth.js'
 import { notify } from '../../stores/toasts.js'
-import ToastHost from '../../components/admin/ToastHost.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -34,19 +34,20 @@ async function submitLogin() {
     return
   }
   notify('ok', `¡Bienvenido, ${user.value?.fullName || 'admin'}!`)
-  router.replace(route.query.redirect || '/admin/productos')
+  const role = user.value?.role
+  router.replace(role === 'admin' ? route.query.redirect || '/admin/productos' : homeFor(role))
 }
 
 onMounted(() => {
   if (isAuthenticated.value) {
-    router.replace(route.query.redirect || '/admin/productos')
+    const role = user.value?.role
+    router.replace(role === 'admin' ? route.query.redirect || '/admin/productos' : homeFor(role))
   }
 })
 </script>
 
 <template>
   <div class="flex min-h-screen items-center justify-center bg-cream px-5">
-    <ToastHost />
     <div class="w-full max-w-md">
       <div class="mb-6 text-center">
         <span class="mx-auto grid h-14 w-14 place-items-center rounded-3xl bg-ink text-cream">
@@ -106,7 +107,7 @@ onMounted(() => {
         <button
           type="submit"
           :disabled="loggingIn"
-          class="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-bold text-cream transition-all hover:bg-brand disabled:opacity-50"
+          class="btn-raise mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-bold text-cream transition-all hover:bg-brand disabled:opacity-50"
         >
           <Icon
             :icon="loggingIn ? 'carbon:renew' : 'carbon:login'"

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../../services/api.js'
 import { notify } from '../../stores/toasts.js'
-import { askConfirm } from '../../stores/confirm.js'
+import { askConfirm, confirmAction } from '../../stores/confirm.js'
 import { resolveImage } from '../../data/products.js'
 import StarRating from '../../components/StarRating.vue'
 
@@ -54,6 +54,13 @@ async function load() {
 onMounted(load)
 
 async function toggleHidden(r) {
+  const ok = await confirmAction(
+    r.isHidden ? '¿Volver a mostrar este comentario en el sitio?' : '¿Ocultar este comentario? Dejará de verse en el sitio, pero no se borra.',
+    r.isHidden ? 'Mostrar comentario' : 'Ocultar comentario',
+    r.isHidden ? 'Mostrar' : 'Ocultar',
+    r.isHidden ? 'carbon:view' : 'carbon:view-off',
+  )
+  if (!ok) return
   busyId.value = r.id
   try {
     const updated = await api.put(`/admin/reviews/${r.id}/moderate`, {

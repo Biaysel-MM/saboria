@@ -52,6 +52,7 @@ function decorate(p) {
   // Reseñas: promedio y contador (0 hasta que llegue el bootstrap).
   p.ratingAvg = p.ratingAvg ?? 0
   p.ratingCount = p.ratingCount ?? 0
+  p.isAvailable = p.isAvailable !== false
   return p
 }
 
@@ -76,6 +77,9 @@ function fromApi(p) {
     sortOrder: p.sortOrder ?? 0,
     ratingAvg: p.rating?.avg ?? 0,
     ratingCount: p.rating?.count ?? 0,
+    // "Agotado hoy" (lo marca el personal) y estación de preparación
+    isAvailable: p.isAvailable !== false,
+    station: p.station || 'cocina',
   })
 }
 
@@ -284,6 +288,10 @@ export async function loadCatalog() {
     if (data.settings) {
       const { id, updatedAt, ...texts } = data.settings
       Object.assign(siteTexts, texts)
+      // marca blanca: el color principal del negocio pinta todo el sitio
+      if (texts.brandColor) {
+        document.documentElement.style.setProperty('--color-brand', texts.brandColor)
+      }
     }
     // El catálogo real puede tener otro número de destacados: el hero
     // arranca siempre en el primero (último índice del orden inverso).

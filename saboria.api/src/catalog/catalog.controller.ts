@@ -29,6 +29,34 @@ mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
 
+/** Opciones de multer para subir imágenes (las reutiliza el panel del personal). */
+export const imageUploadOptions = {
+  storage: diskStorage({
+    destination: UPLOADS_DIR,
+    filename: (_req, file, cb) => {
+      const ext = extname(file.originalname).toLowerCase();
+      cb(null, `${randomUUID()}${ext}`);
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (
+    _req: unknown,
+    file: Express.Multer.File,
+    cb: (error: Error | null, accept: boolean) => void,
+  ) => {
+    const ok =
+      /^image\/(jpe?g|png|webp|gif)$/i.test(file.mimetype) &&
+      IMAGE_EXTENSIONS.has(extname(file.originalname).toLowerCase());
+    if (ok) return cb(null, true);
+    return cb(
+      new BadRequestException(
+        'Solo se aceptan imágenes JPG, PNG, WEBP o GIF (máx. 5 MB)',
+      ),
+      false,
+    );
+  },
+};
+
 /** Debe declararse ANTES de los controladores: emitDecoratorMetadata lo
  *  referencia en tiempo de evaluación del módulo (TDZ si va al final). */
 class ReorderDto {
@@ -109,30 +137,7 @@ export class CatalogAdminController {
 
   // subida de imágenes desde la computadora (deben ir sin fondo: PNG)
   @Post('upload/image')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: UPLOADS_DIR,
-        filename: (_req, file, cb) => {
-          const ext = extname(file.originalname).toLowerCase();
-          cb(null, `${randomUUID()}${ext}`);
-        },
-      }),
-      limits: { fileSize: 5 * 1024 * 1024 },
-      fileFilter: (_req, file, cb) => {
-        const ok =
-          /^image\/(jpe?g|png|webp|gif)$/i.test(file.mimetype) &&
-          IMAGE_EXTENSIONS.has(extname(file.originalname).toLowerCase());
-        if (ok) return cb(null, true);
-        return cb(
-          new BadRequestException(
-            'Solo se aceptan imágenes JPG, PNG, WEBP o GIF (máx. 5 MB)',
-          ),
-          false,
-        );
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', imageUploadOptions))
   uploadImage(@UploadedFile() file?: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException(

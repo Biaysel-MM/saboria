@@ -1,5 +1,6 @@
 import {
   IsBoolean,
+  IsIn,
   IsHexColor,
   IsInt,
   IsOptional,
@@ -69,6 +70,14 @@ export class CreateProductDto {
   @IsOptional()
   @IsBoolean()
   isFeatured?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isAvailable?: boolean;
+
+  @IsOptional()
+  @IsIn(['cocina', 'barra'])
+  station?: string;
 }
 
 export class UpdateProductDto {
@@ -136,4 +145,12 @@ export class UpdateProductDto {
   @IsOptional()
   @IsBoolean()
   isFeatured?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isAvailable?: boolean;
+
+  @IsOptional()
+  @IsIn(['cocina', 'barra'])
+  station?: string;
 }

@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { api } from '../services/api.js'
 import { loadCatalog } from '../data/products.js'
 import { notify } from './toasts.js'
-import { askConfirm } from './confirm.js'
+import { askConfirm, confirmAction } from './confirm.js'
 
 /* Estado compartido de todas las vistas del panel. */
 export const products = ref([])
@@ -22,7 +22,8 @@ export async function refreshAll() {
   ])
   products.value = p
   categories.value = c
-  const { id, updatedAt, ...texts } = s
+  // la vitrina la maneja el personal (/personal/disponibilidad), no este formulario
+  const { id, updatedAt, showcaseImageUrl, showcaseNote, showcaseUpdatedAt, ...texts } = s
   settings.value = { ...texts }
 }
 
@@ -68,7 +69,15 @@ export async function afterChange() {
 
 /* --------------------------------------------------------------- productos */
 
+const describe = (data) =>
+  'isActive' in data
+    ? data.isActive ? 'mostrar en el menú' : 'ocultar del menú'
+    : 'isFeatured' in data
+      ? data.isFeatured ? 'destacar en el inicio' : 'quitar de destacados'
+      : 'actualizar'
+
 export async function patchProduct(p, data) {
+  if (!(await confirmAction(`¿Seguro que quieres ${describe(data)} "${p.name}"?`, 'Cambiar producto', 'Confirmar', 'carbon:edit'))) return
   try {
     await api.put(`/admin/products/${p.id}`, data)
     notify('ok', `${p.name} actualizado`)
@@ -123,6 +132,7 @@ export async function reorderTo(movedId, targetId) {
 /* -------------------------------------------------------------- categorías */
 
 export async function patchCategory(c, data) {
+  if (!(await confirmAction(`¿Seguro que quieres ${describe(data)} la categoría "${c.name}"?`, 'Cambiar categoría', 'Confirmar', 'carbon:edit'))) return
   try {
     await api.put(`/admin/categories/${c.id}`, data)
     notify('ok', `${c.name} actualizada`)

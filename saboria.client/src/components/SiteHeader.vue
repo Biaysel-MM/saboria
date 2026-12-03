@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import logo from '../assets/logoSaboria.png'
 import { useAuth } from '../stores/auth.js'
 import { notify } from '../stores/toasts.js'
+import { siteTexts } from '../data/products.js'
+import { ROLE_LABELS, isStaffRole, homeFor } from '../utils/floor.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -16,7 +18,9 @@ const initial = computed(() =>
   (user.value?.fullName || '?').trim().charAt(0).toUpperCase(),
 )
 
-const roleLabel = computed(() => (isAdmin.value ? 'Administrador' : 'Cliente'))
+const roleLabel = computed(() => ROLE_LABELS[user.value?.role] ?? 'Cliente')
+const isStaff = computed(() => !isAdmin.value && isStaffRole(user.value?.role))
+const brandName = computed(() => siteTexts.businessName || 'Saboria')
 
 const links = [
   { hash: '#inicio', label: 'Inicio' },
@@ -90,7 +94,13 @@ function logout() {
         aria-label="Saboria — inicio"
         @click="goTo('#inicio')"
       >
-        <img :src="logo" alt="Saboria" class="h-11 w-auto" style="filter: brightness(0)" />
+        <img
+          v-if="siteTexts.logoUrl"
+          :src="siteTexts.logoUrl"
+          :alt="brandName"
+          class="h-11 w-auto"
+        />
+        <img v-else :src="logo" :alt="brandName" class="h-11 w-auto" style="filter: brightness(0)" />
       </button>
 
       <!-- píldora blanca con los enlaces -->
@@ -107,6 +117,12 @@ function logout() {
         >
           {{ l.label }}
         </button>
+        <router-link
+          to="/plano"
+          class="rounded-full px-4 py-1.5 text-sm font-semibold text-ink/70 transition-colors duration-200 hover:bg-cream hover:text-ink"
+        >
+          ¿Hay mesa?
+        </router-link>
       </nav>
 
       <div class="flex items-center justify-end gap-2">
@@ -180,6 +196,27 @@ function logout() {
                 Panel de administración
               </router-link>
 
+              <router-link
+                v-if="isStaff"
+                :to="homeFor(user?.role)"
+                role="menuitem"
+                class="menu-item"
+                @click="closeAll"
+              >
+                <Icon icon="carbon:restaurant" :width="16" :height="16" />
+                Panel del personal
+              </router-link>
+              <router-link
+                v-if="isAuthenticated"
+                to="/mis-beneficios"
+                role="menuitem"
+                class="menu-item"
+                @click="closeAll"
+              >
+                <Icon icon="carbon:gift" :width="16" :height="16" />
+                Mis sellos y cupones
+              </router-link>
+
               <template v-if="isAuthenticated">
                 <button
                   type="button"
@@ -242,6 +279,13 @@ function logout() {
         >
           {{ l.label }}
         </button>
+        <router-link
+          to="/plano"
+          class="rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-ink/75 transition-colors hover:bg-cream hover:text-ink"
+          @click="navOpen = false"
+        >
+          ¿Hay mesa libre?
+        </router-link>
 
         <div class="my-2 h-px bg-ink/10" />
 
@@ -280,6 +324,26 @@ function logout() {
           Panel de administración
         </router-link>
 
+        <router-link
+          v-if="isStaff"
+          :to="homeFor(user?.role)"
+          role="menuitem"
+          class="menu-item"
+          @click="navOpen = false"
+        >
+          <Icon icon="carbon:restaurant" :width="16" :height="16" />
+          Panel del personal
+        </router-link>
+        <router-link
+          v-if="isAuthenticated"
+          to="/mis-beneficios"
+          role="menuitem"
+          class="menu-item"
+          @click="navOpen = false"
+        >
+          <Icon icon="carbon:gift" :width="16" :height="16" />
+          Mis sellos y cupones
+        </router-link>
         <button
           v-if="isAuthenticated"
           type="button"

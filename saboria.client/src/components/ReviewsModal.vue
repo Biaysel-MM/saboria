@@ -71,7 +71,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         aria-modal="true"
         :aria-label="`Reseñas de ${product.name}`"
       >
-        <div class="absolute inset-0 bg-black/55 backdrop-blur-[3px]" @click="closeReviews" />
+        <div class="absolute inset-0 bg-[rgba(24,16,14,0.62)]" @click="closeReviews" />
 
         <div
           class="relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-ink/10 bg-white shadow-[0_40px_90px_-30px_rgba(0,0,0,0.6)]"

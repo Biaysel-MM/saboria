@@ -19,7 +19,8 @@ model User {
   email        String    @unique @db.VarChar(255)
   passwordHash String    @db.VarChar(100)
   fullName     String    @db.VarChar(120)
-  // 'cliente' (por defecto) | 'admin' (entra al panel)
+  // 'cliente' (por defecto) | 'admin' (panel completo) |
+  // 'mesero' | 'cocina' | 'caja' (panel del personal, /personal)
   role         String    @default("cliente") @db.VarChar(20)
 
   // Verificación de correo por código de 6 dígitos: la cuenta no sirve
@@ -33,7 +34,11 @@ model User {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
-  reviews Review[]
+  reviews        Review[]
+  orders         Order[]
+  stamps         LoyaltyStamp[]
+  coupons        Coupon[]
+  tablesAssigned DiningTable[]  @relation("TableWaiter")
 }
 
 model Category {
@@ -73,10 +78,17 @@ model Product {
   isActive   Boolean @default(true) // oculto en todo el sitio sin borrarlo
   isFeatured Boolean @default(true) // aparece en el hero (carrusel)
 
+  // "Agotado hoy": lo marca el personal (mesero/cocina/barra). Sigue visible
+  // en el menú con la insignia "Agotado" pero no se puede pedir.
+  isAvailable Boolean @default(true)
+  // Dónde se prepara: 'cocina' | 'barra' (separa la pantalla de cada uno)
+  station     String  @default("cocina") @db.VarChar(20)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  reviews Review[]
+  reviews    Review[]
+  orderItems OrderItem[]
 
   @@index([categoryId])
 }
@@ -89,6 +101,8 @@ model Review {
   id        Int      @id @default(autoincrement())
   rating    Int?     @db.TinyInt // 1..5 (null = respuesta a otra reseña)
   comment   String?  @db.Text
+  // Foto del cliente (ej. /uploads/uuid.jpg); solo en reseñas principales
+  photoUrl  String?  @db.VarChar(500)
   isHidden  Boolean  @default(false) // moderación del admin
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -134,5 +148,195 @@ model SiteSetting {
   // Maximo de productos en el hero (dots del carrusel)
   heroLimit Int @default(6)
 
+  // ---- Marca blanca (editable desde el admin)
+  businessName String  @default("Saboria") @db.VarChar(80)
+  logoUrl      String? @db.VarChar(500)
+  brandColor   String  @default("#e8467c") @db.VarChar(9)
+  whatsapp     String? @db.VarChar(30) // solo dígitos con código de país (1809...)
+
+  // ---- Operación del local
+  // 'special': solo pasan por el mesero los pedidos con notas o de mesas
+  //            no abiertas; 'all': todo pedido lo aprueba el mesero.
+  orderApproval   String @default("special") @db.VarChar(10)
+  tipOptions      String @default("0,10,15,20") @db.VarChar(40) // % sugeridos
+  serviceChargePct Int   @default(0) // ley/servicio (ej. 10); 0 = no aplica
+
+  // ---- Tamaño del local para el plano (metros): ancho del interior, ancho
+  // de la terraza y fondo. Las mesas no salen de su área ni se enciman.
+  floorInteriorW Float @default(10.4)
+  floorTerraceW  Float @default(5.6)
+  floorDepth     Float @default(10)
+
+  // ---- Fidelidad: cada pedido pagado de un cliente con cuenta = 1 sello
+  loyaltyEnabled Boolean @default(true)
+  loyaltyGoal    Int     @default(10)
+  loyaltyReward  String  @default("Un café gratis") @db.VarChar(120)
+
+  // ---- Vitrina del día (foto que sube el personal por la mañana)
+  showcaseImageUrl  String?   @db.VarChar(500)
+  showcaseNote      String?   @db.VarChar(160)
+  showcaseUpdatedAt DateTime?
+
   updatedAt DateTime @updatedAt
+}
+
+// ======================================================================
+// Flujo de local: mesas, sesiones de mesa, pedidos, cuenta y fidelidad.
+// ======================================================================
+
+// Mesa física. qrToken va en el QR impreso: identifica la mesa sin
+// exponer el id y se puede regenerar si alguien copia el QR.
+model DiningTable {
+  id        Int     @id @default(autoincrement())
+  number    Int     @unique
+  label     String? @db.VarChar(40) // "Terraza 2", "Barra"
+  seats     Int     @default(4)
+  shape     String  @default("square") @db.VarChar(10) // round | square | rect
+  zone      String  @default("Interior") @db.VarChar(40)
+  // Posición en el plano 2D (porcentaje del ancho/alto del plano, 0..100)
+  posX      Float   @default(10)
+  posY      Float   @default(10)
+  qrToken   String  @unique @db.VarChar(40)
+  isActive  Boolean @default(true)
+
+  waiterId Int?
+  waiter   User? @relation("TableWaiter", fields: [waiterId], references: [id], onDelete: SetNull)
+
+  sessions TableSession[]
+
+  @@index([waiterId])
+}
+
+// Una visita a una mesa: desde que se sienta el cliente hasta que paga.
+// status: open (comiendo) | billing (pidió la cuenta) | closed (pagada)
+// confirmed = la abrió el mesero; si la abrió un QR sin mesero, los
+// pedidos quedan pendientes (anti pedidos desde casa).
+model TableSession {
+  id        Int       @id @default(autoincrement())
+  tableId   Int
+  table     DiningTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  status    String    @default("open") @db.VarChar(10)
+  confirmed Boolean   @default(false)
+  guests    Int?
+  tipPct    Int       @default(0)
+
+  waiterCalledAt   DateTime?
+  billRequestedAt  DateTime?
+  openedAt  DateTime  @default(now())
+  closedAt  DateTime?
+
+  orders Order[]
+  splits BillSplit[]
+
+  @@index([tableId, status])
+}
+
+// Pedido. channel: mesa | mostrador.
+// status: pendiente (espera al mesero) | recibido | preparando | listo |
+//         entregado | cancelado
+model Order {
+  id        Int      @id @default(autoincrement())
+  channel   String   @default("mesa") @db.VarChar(10)
+  status    String   @default("recibido") @db.VarChar(12)
+  note      String?  @db.VarChar(300)
+  // Motivo de rechazo (pendiente → cancelado) o de cancelación
+  cancelReason String? @db.VarChar(200)
+
+  sessionId Int?
+  session   TableSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  // Mostrador: número del día para la pantalla ("Pedido 23 listo") y
+  // nombre de quien recoge. paidAt = pagado en caja.
+  pickupNumber Int?
+  customerName String? @db.VarChar(60)
+  paidAt       DateTime?
+  payMethod    String? @db.VarChar(15)
+
+  // Cliente con sesión iniciada (para sellos de fidelidad)
+  userId Int?
+  user   User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  createdAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+  readyAt     DateTime?
+  deliveredAt DateTime?
+
+  items  OrderItem[]
+  stamps LoyaltyStamp[]
+
+  @@index([sessionId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  orderId   Int
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId Int?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  // Copia al momento del pedido (si luego cambia el precio, la cuenta no)
+  name      String  @db.VarChar(120)
+  unitPrice Int
+  qty       Int     @default(1)
+  note      String? @db.VarChar(200) // "sin azúcar", "menos chocolate"
+  station   String  @default("cocina") @db.VarChar(20)
+  // Comensal que lo pidió ("Ana"): sirve para dividir la cuenta por persona
+  diner     String? @db.VarChar(40)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// Parte de la cuenta dividida. shareToken = enlace que se manda por
+// WhatsApp (/cuenta/:token) y que luego sirve como recibo.
+model BillSplit {
+  id         Int      @id @default(autoincrement())
+  sessionId  Int
+  session    TableSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  label      String   @db.VarChar(40) // "Ana", "Parte 2"
+  // Detalle de lo que paga esta parte: [{name, qty, amount}]
+  itemsJson  String   @db.Text
+  subtotal   Int
+  service    Int      @default(0)
+  tip        Int      @default(0)
+  total      Int
+  status     String   @default("pendiente") @db.VarChar(10) // pendiente | pagada
+  payMethod  String?  @db.VarChar(15) // efectivo | tarjeta | transferencia
+  paidAt     DateTime?
+  shareToken String   @unique @db.VarChar(40)
+  createdAt  DateTime @default(now())
+
+  @@index([sessionId])
+}
+
+// Un sello por pedido pagado de un cliente con cuenta.
+model LoyaltyStamp {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId   Int?     @unique
+  order     Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  // Sellos ya canjeados por un cupón (no cuentan para el siguiente)
+  redeemed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, redeemed])
+}
+
+// Beneficio: automático (meta de sellos) o regalado por el admin.
+model Coupon {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code        String    @unique @db.VarChar(20)
+  title       String    @db.VarChar(120)
+  description String?   @db.VarChar(300)
+  source      String    @default("manual") @db.VarChar(10) // sellos | manual
+  status      String    @default("activo") @db.VarChar(10) // activo | usado | vencido
+  expiresAt   DateTime?
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, status])
 }

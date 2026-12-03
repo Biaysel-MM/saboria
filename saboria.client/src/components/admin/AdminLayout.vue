@@ -4,8 +4,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuth, getAuthToken } from '../../stores/auth.js'
 import { loadAdmin, busy, loaded, loadError } from '../../stores/admin.js'
 import { notify } from '../../stores/toasts.js'
-import ToastHost from './ToastHost.vue'
-import ConfirmModal from './ConfirmModal.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -53,7 +51,10 @@ function logout() {
 }
 
 const nav = [
+  { to: '/admin/panel', icon: 'carbon:chart-line', label: 'Negocio' },
   { to: '/admin/productos', icon: 'carbon:dashboard', label: 'Catálogo' },
+  { to: '/admin/mesas', icon: 'carbon:table', label: 'Mesas y QR' },
+  { to: '/admin/beneficios', icon: 'carbon:gift', label: 'Beneficios' },
   { to: '/admin/comentarios', icon: 'carbon:review', label: 'Comentarios' },
   { to: '/admin/usuarios', icon: 'carbon:user', label: 'Usuarios' },
   { to: '/admin/textos', icon: 'carbon:notebook', label: 'Textos del sitio' },
@@ -73,8 +74,6 @@ function isActive(to) {
 
 <template>
   <div class="min-h-screen bg-cream text-ink">
-    <ToastHost />
-    <ConfirmModal />
 
     <header class="border-b border-ink/10 bg-white">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -93,6 +92,13 @@ function isActive(to) {
         </div>
         <div class="flex items-center gap-2">
           <router-link
+            to="/personal/salon"
+            class="inline-flex items-center gap-1.5 rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold text-ink/70 transition-colors hover:bg-cream"
+          >
+            <Icon icon="carbon:restaurant" :width="15" :height="15" />
+            Modo personal
+          </router-link>
+          <router-link
             to="/"
             class="inline-flex items-center gap-1.5 rounded-full border border-ink/15 px-4 py-2 text-sm font-semibold text-ink/70 transition-colors hover:bg-cream"
           >
@@ -101,7 +107,7 @@ function isActive(to) {
           </router-link>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-bold text-cream transition-colors hover:bg-brand"
+            class="btn-raise inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-bold text-cream transition-colors hover:bg-brand"
             @click="logout"
           >
             <Icon icon="carbon:logout" :width="15" :height="15" />

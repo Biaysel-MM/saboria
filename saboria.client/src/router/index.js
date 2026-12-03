@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { getAuthToken, getSessionRole } from '../stores/auth.js'
 import { notify } from '../stores/toasts.js'
+import { homeFor, isStaffRole } from '../utils/floor.js'
 
 /**
  * Espera a que exista el elemento de un ancla (hasta ~1s). Hace falta para
@@ -48,6 +49,55 @@ export const router = createRouter({
       component: () => import('../pages/ProductoReviews.vue'),
     },
 
+    // ---- flujo del local (cliente)
+    {
+      // QR impreso en cada mesa
+      path: '/mesa/:token',
+      name: 'mesa',
+      component: () => import('../pages/Mesa.vue'),
+    },
+    {
+      // parte de la cuenta compartida por WhatsApp / recibo
+      path: '/cuenta/:token',
+      name: 'cuenta',
+      component: () => import('../pages/Cuenta.vue'),
+    },
+    {
+      path: '/plano',
+      name: 'plano',
+      component: () => import('../pages/Plano.vue'),
+    },
+    {
+      // TV/tablet del mostrador: números listos
+      path: '/pantalla',
+      name: 'pantalla',
+      component: () => import('../pages/Pantalla.vue'),
+    },
+    {
+      path: '/mis-beneficios',
+      name: 'beneficios',
+      component: () => import('../pages/Beneficios.vue'),
+      meta: { requiresAuth: true },
+    },
+
+    // ---- panel del personal (mesero, cocina/barra, caja)
+    {
+      path: '/personal',
+      component: () => import('../components/staff/StaffLayout.vue'),
+      meta: { requiresAuth: true, requiresStaff: true },
+      children: [
+        { path: '', redirect: { path: '/personal/salon' } },
+        { path: 'salon', name: 'personal-salon', component: () => import('../pages/staff/Salon.vue') },
+        { path: 'cocina', name: 'personal-cocina', component: () => import('../pages/staff/Cocina.vue') },
+        { path: 'mostrador', name: 'personal-mostrador', component: () => import('../pages/staff/Mostrador.vue') },
+        {
+          path: 'disponibilidad',
+          name: 'personal-disponibilidad',
+          component: () => import('../pages/staff/Disponibilidad.vue'),
+        },
+      ],
+    },
+
     {
       path: '/admin/login',
       name: 'admin-login',
@@ -62,6 +112,21 @@ export const router = createRouter({
         {
           path: '',
           redirect: { path: '/admin/productos' },
+        },
+        {
+          path: 'panel',
+          name: 'admin-panel',
+          component: () => import('../pages/admin/Metricas.vue'),
+        },
+        {
+          path: 'mesas',
+          name: 'admin-mesas',
+          component: () => import('../pages/admin/Mesas.vue'),
+        },
+        {
+          path: 'beneficios',
+          name: 'admin-beneficios',
+          component: () => import('../pages/admin/Beneficios.vue'),
         },
         {
           path: 'productos',
@@ -138,6 +203,7 @@ router.beforeEach((to) => {
   const role = getSessionRole()
   const needsAuth = to.matched.some((r) => r.meta.requiresAuth)
   const needsAdmin = to.matched.some((r) => r.meta.requiresAdmin)
+  const needsStaff = to.matched.some((r) => r.meta.requiresStaff)
 
   if (needsAuth && !token) {
     // El panel conserva su propio login; las rutas públicas usan /login.
@@ -148,9 +214,13 @@ router.beforeEach((to) => {
   }
   if (needsAuth && role && needsAdmin && role !== 'admin') {
     notify('error', 'No tienes acceso al panel de administración')
+    return { path: isStaffRole(role) ? homeFor(role) : '/' }
+  }
+  if (needsAuth && role && needsStaff && !isStaffRole(role)) {
+    notify('error', 'Esta sección es solo para el personal del local')
     return { path: '/' }
   }
   if (to.meta.guest && token && role) {
-    return { path: role === 'admin' ? '/admin/productos' : '/' }
+    return { path: homeFor(role) }
   }
 })

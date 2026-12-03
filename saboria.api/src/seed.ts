@@ -4,6 +4,7 @@
  * Ejecutar con: npm run db:seed
  */
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'node:crypto';
 import 'dotenv/config';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { PrismaClient } from './generated/prisma/client';
@@ -22,6 +23,13 @@ const prisma = new PrismaClient({
 
 const ADMIN_EMAIL = 'admin@saboria.do';
 const ADMIN_PASSWORD = 'Saboria2026!';
+
+const STAFF_PASSWORD = 'Personal2026!';
+const STAFF = [
+  { email: 'mesero@saboria.do', fullName: 'Mesero Demo', role: 'mesero' },
+  { email: 'cocina@saboria.do', fullName: 'Cocina Demo', role: 'cocina' },
+  { email: 'caja@saboria.do', fullName: 'Caja Demo', role: 'caja' },
+];
 
 const CATEGORIES = [
   { name: 'Malteadas', emoji: '🥤', note: 'Batidas al momento', sortOrder: 0 },
@@ -231,6 +239,51 @@ async function main() {
     order += 1;
   }
   console.log(`🍽️  ${PRODUCTS.length} productos`);
+
+  // Bebidas → pantalla de barra; el resto → cocina
+  const BAR_CATEGORIES = ['Malteadas', 'Jugos naturales', 'Cafés', 'Helados'];
+  await prisma.product.updateMany({
+    where: { tag: { in: BAR_CATEGORIES } },
+    data: { station: 'barra' },
+  });
+
+  // ------------------------------------------------- personal (demo)
+  // Contraseña de prueba compartida del personal de ejemplo.
+  const staffHash = await bcrypt.hash(STAFF_PASSWORD, 12);
+  for (const s of STAFF) {
+    await prisma.user.upsert({
+      where: { email: s.email },
+      update: { role: s.role, isActive: true, emailVerified: true },
+      create: {
+        email: s.email,
+        passwordHash: staffHash,
+        fullName: s.fullName,
+        role: s.role,
+        emailVerified: true,
+      },
+    });
+  }
+  console.log(`🧑‍🍳 Personal: ${STAFF.map((s) => s.email).join(', ')} / ${STAFF_PASSWORD}`);
+
+  // ------------------------------------------------------------ mesas
+  if ((await prisma.diningTable.count()) === 0) {
+    const TABLES = [
+      { number: 1, seats: 2, shape: 'round', zone: 'Interior', posX: 10, posY: 15 },
+      { number: 2, seats: 2, shape: 'round', zone: 'Interior', posX: 30, posY: 15 },
+      { number: 3, seats: 4, shape: 'square', zone: 'Interior', posX: 50, posY: 15 },
+      { number: 4, seats: 4, shape: 'square', zone: 'Interior', posX: 10, posY: 45 },
+      { number: 5, seats: 6, shape: 'rect', zone: 'Interior', posX: 32, posY: 45 },
+      { number: 6, seats: 4, shape: 'square', zone: 'Terraza', posX: 75, posY: 15 },
+      { number: 7, seats: 4, shape: 'square', zone: 'Terraza', posX: 75, posY: 45 },
+      { number: 8, seats: 2, shape: 'round', zone: 'Terraza', posX: 75, posY: 75 },
+    ];
+    for (const t of TABLES) {
+      await prisma.diningTable.create({
+        data: { ...t, qrToken: randomBytes(16).toString('base64url') },
+      });
+    }
+    console.log(`🪑 ${TABLES.length} mesas`);
+  }
 
   // ------------------------------------------------------------ textos
   await prisma.siteSetting.upsert({

@@ -90,6 +90,7 @@ function showReviews(p) {
               :src="resolveImage(p.image)"
               :alt="p.name"
               draggable="false"
+              :class="p.isAvailable ? '' : 'grayscale opacity-60'"
               class="max-h-full max-w-full object-contain drop-shadow-[0_12px_16px_rgba(40,24,20,0.28)] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-2"
             />
             <span v-else class="text-5xl">{{ p.emoji }}</span>
@@ -99,6 +100,14 @@ function showReviews(p) {
               :style="{ color: p.accent }"
             >
               {{ p.tag }}
+            </span>
+
+            <!-- "Agotado hoy": lo marca el personal desde su panel -->
+            <span
+              v-if="!p.isAvailable"
+              class="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-ink px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-cream"
+            >
+              Agotado hoy
             </span>
 
             <!-- producto activo en el hero: punto verde pulsante -->

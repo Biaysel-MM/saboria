@@ -1,9 +1,9 @@
 <script setup>
+import { homeFor } from '../utils/floor.js'
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth.js'
 import { notify } from '../stores/toasts.js'
-import ToastHost from '../components/admin/ToastHost.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -45,11 +45,14 @@ async function submitLogin() {
   justLoggedIn = true
   notify('ok', `¡Hola de nuevo, ${res.user?.fullName || ''}!`)
   const role = res.user?.role
-  router.replace(
-    role === 'admin'
-      ? String(route.query.redirect || '/admin/productos')
-      : '/',
-  )
+  // Personal y admin van a su panel; un cliente vuelve a donde estaba
+  // (p. ej. su mesa o /mis-beneficios) o a la home.
+  const redirect = route.query.redirect ? String(route.query.redirect) : null
+  if (role === 'cliente') {
+    router.replace(redirect && !redirect.startsWith('/admin') ? redirect : '/')
+  } else {
+    router.replace(redirect || homeFor(role))
+  }
 }
 
 // Si ya había sesión (token), al cargar el usuario se sale de aquí.
@@ -57,7 +60,7 @@ watch(
   [user, authLoading],
   ([u, loading]) => {
     if (loading || !u || justLoggedIn) return
-    router.replace(u.role === 'admin' ? '/admin/productos' : '/')
+    router.replace(homeFor(u.role))
   },
   { immediate: true },
 )
@@ -69,7 +72,6 @@ onMounted(() => {
 
 <template>
   <div class="flex min-h-screen items-center justify-center bg-cream px-5">
-    <ToastHost />
     <div class="w-full max-w-md">
       <div class="mb-6 text-center">
         <span
@@ -129,7 +131,7 @@ onMounted(() => {
         <button
           type="submit"
           :disabled="loggingIn"
-          class="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-bold text-cream transition-all hover:bg-brand disabled:opacity-50"
+          class="btn-raise mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-bold text-cream transition-all hover:bg-brand disabled:opacity-50"
         >
           <Icon
             :icon="loggingIn ? 'carbon:renew' : 'carbon:login'"

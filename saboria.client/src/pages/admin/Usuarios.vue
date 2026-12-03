@@ -4,6 +4,7 @@ import { api } from '../../services/api.js'
 import { notify } from '../../stores/toasts.js'
 import { askConfirm } from '../../stores/confirm.js'
 import { useAuth } from '../../stores/auth.js'
+import { ROLE_LABELS } from '../../utils/floor.js'
 
 const { user: me } = useAuth()
 
@@ -39,28 +40,25 @@ onMounted(load)
 /** true si la fila es el propio admin (no puede autorreducirse). */
 const isSelf = (u) => me.value && u.id === me.value.id
 
-async function toggleRole(u) {
-  const toAdmin = u.role !== 'admin'
-  if (!toAdmin) {
+async function changeRole(u, role, ev) {
+  if (role === u.role) return
+  if (u.role === 'admin') {
     const ok = await askConfirm(
       `¿Quitar el rol de admin a ${u.fullName}? Debe quedar al menos un administrador activo.`,
-      { title: 'Quitar admin', confirmLabel: 'Quitar admin' },
+      { title: 'Quitar admin', confirmLabel: 'Cambiar rol' },
     )
-    if (!ok) return
+    if (!ok) {
+      ev.target.value = u.role
+      return
+    }
   }
   busyId.value = u.id
   try {
-    const updated = await api.put(`/admin/users/${u.id}`, {
-      role: toAdmin ? 'admin' : 'cliente',
-    })
+    const updated = await api.put(`/admin/users/${u.id}`, { role })
     u.role = updated.role
-    notify(
-      'ok',
-      toAdmin
-        ? `${u.fullName} ahora es administrador`
-        : `${u.fullName} ahora es cliente`,
-    )
+    notify('ok', `${u.fullName} ahora es ${ROLE_LABELS[u.role]}. Debe volver a iniciar sesión para ver su panel.`)
   } catch (e) {
+    ev.target.value = u.role
     notify('error', e.message)
   } finally {
     busyId.value = null
@@ -200,7 +198,7 @@ function formatDate(iso) {
                       : 'bg-ink/10 text-ink/55'
                   "
                 >
-                  {{ u.role === 'admin' ? 'Admin' : 'Cliente' }}
+                  {{ ROLE_LABELS[u.role] ?? u.role }}
                 </span>
                 <span
                   class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.1em]"
@@ -233,31 +231,15 @@ function formatDate(iso) {
           </div>
 
           <div class="flex shrink-0 flex-wrap gap-1.5">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold transition-colors"
-              :class="
-                u.role === 'admin'
-                  ? 'bg-ink/10 text-ink/60 hover:bg-ink/15'
-                  : 'bg-brand/15 text-brand hover:bg-brand/25'
-              "
+            <select
+              :value="u.role"
+              class="rounded-full border border-ink/15 bg-white px-2.5 py-1.5 text-[11px] font-bold"
               :disabled="busyId === u.id || isSelf(u)"
-              :title="
-                isSelf(u)
-                  ? 'No puedes cambiar tu propio rol'
-                  : u.role === 'admin'
-                    ? 'Quitar rol de admin'
-                    : 'Promover a admin'
-              "
-              @click="toggleRole(u)"
+              :title="isSelf(u) ? 'No puedes cambiar tu propio rol' : 'Rol del usuario'"
+              @change="changeRole(u, $event.target.value, $event)"
             >
-              <Icon
-                :icon="u.role === 'admin' ? 'carbon:user' : 'carbon:user-admin'"
-                :width="12"
-                :height="12"
-              />
-              {{ u.role === 'admin' ? 'Quitar admin' : 'Hacer admin' }}
-            </button>
+              <option v-for="(label, r) in ROLE_LABELS" :key="r" :value="r">{{ label }}</option>
+            </select>
             <button
               type="button"
               class="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold transition-colors"

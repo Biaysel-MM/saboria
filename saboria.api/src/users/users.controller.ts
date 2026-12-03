@@ -12,14 +12,15 @@ import {
 } from '@nestjs/common';
 import { IsBoolean, IsIn, IsOptional } from 'class-validator';
 import { AdminGuard } from '../auth/admin.guard';
+import { ALL_ROLES } from '../auth/roles.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import type { RequestUser } from '../auth/jwt.strategy';
 import { PrismaService } from '../prisma/prisma.service';
 
 class UpdateUserDto {
   @IsOptional()
-  @IsIn(['cliente', 'admin'])
-  role?: 'cliente' | 'admin';
+  @IsIn([...ALL_ROLES])
+  role?: (typeof ALL_ROLES)[number];
 
   @IsOptional()
   @IsBoolean()
@@ -65,7 +66,7 @@ export class UsersController {
     if (dto.role === undefined && dto.isActive === undefined) {
       throw new BadRequestException('No hay cambios que aplicar');
     }
-    if (id === admin.userId && dto.role === 'cliente') {
+    if (id === admin.userId && dto.role !== undefined && dto.role !== 'admin') {
       throw new ForbiddenException('No puedes quitar tu propio rol de admin');
     }
     if (id === admin.userId && dto.isActive === false) {
@@ -77,7 +78,8 @@ export class UsersController {
 
     // Nunca dejar el sistema sin al menos un admin activo.
     if (
-      (dto.role === 'cliente' || dto.isActive === false) &&
+      ((dto.role !== undefined && dto.role !== 'admin') ||
+        dto.isActive === false) &&
       user.role === 'admin'
     ) {
       const otherAdmins = await this.prisma.user.count({

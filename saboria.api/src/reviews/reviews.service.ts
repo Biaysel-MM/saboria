@@ -6,7 +6,15 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
-const userSelect = { select: { id: true, fullName: true } } as const;
+const userSelect = { select: { id: true, fullName: true, role: true } } as const;
+
+/** Roles del negocio: sus respuestas salen como "Respuesta del local". */
+const STAFF_ROLES = new Set(['admin', 'mesero', 'cocina', 'caja']);
+
+/** Solo se aceptan fotos subidas a este mismo servidor. */
+const PHOTO_RE = /^\/uploads\/[\w.-]+$/;
+const cleanPhoto = (url?: string | null) =>
+  url && PHOTO_RE.test(url) ? url : null;
 
 const reviewInclude = {
   user: userSelect,
@@ -42,13 +50,52 @@ export class ReviewsService {
       }),
     ]);
 
+    const verified = await this.buyersOf(
+      productId,
+      rows.map((r) => r.userId),
+    );
+
     return {
-      reviews: rows.map((r) => this.mapReview(r)),
+      reviews: rows.map((r) => ({
+        ...this.mapReview(r),
+        verified: verified.has(r.userId),
+      })),
       summary: {
         avg: agg._avg.rating ?? 0,
         count: agg._count,
+        dist: await this.distOf(productId),
       },
     };
+  }
+
+  /** Usuarios (de la lista) que pidieron este producto en el local. */
+  private async buyersOf(productId: number, userIds: number[]) {
+    if (!userIds.length) return new Set<number>();
+    const items = await this.prisma.orderItem.findMany({
+      where: {
+        productId,
+        order: {
+          userId: { in: [...new Set(userIds)] },
+          status: { notIn: ['pendiente', 'cancelado'] },
+        },
+      },
+      select: { order: { select: { userId: true } } },
+    });
+    return new Set(items.map((i) => i.order.userId as number));
+  }
+
+  /** Cuántas reseñas visibles hay de cada estrella: { 5: n, 4: n, … }. */
+  private async distOf(productId: number) {
+    const groups = await this.prisma.review.groupBy({
+      by: ['rating'],
+      where: { productId, isHidden: false, parentId: null },
+      _count: { _all: true },
+    });
+    const dist: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    for (const g of groups) {
+      if (g.rating) dist[g.rating] = g._count._all;
+    }
+    return dist;
   }
 
   /** Todas las reseñas principales del usuario en este producto. */
@@ -62,7 +109,13 @@ export class ReviewsService {
   }
 
   /** Publica una reseña nueva: se permiten varias por usuario y producto. */
-  async create(productId: number, userId: number, rating: number, comment?: string) {
+  async create(
+    productId: number,
+    userId: number,
+    rating: number,
+    comment?: string,
+    photoUrl?: string | null,
+  ) {
     await this.ensureProduct(productId);
 
     const review = await this.prisma.review.create({
@@ -71,6 +124,7 @@ export class ReviewsService {
         userId,
         rating,
         comment: comment?.trim() ? comment.trim() : null,
+        photoUrl: cleanPhoto(photoUrl),
       },
     });
 
@@ -78,7 +132,13 @@ export class ReviewsService {
   }
 
   /** Edita una reseña propia por id (sin tocar su moderación). */
-  async update(reviewId: number, userId: number, rating: number, comment?: string) {
+  async update(
+    reviewId: number,
+    userId: number,
+    rating: number,
+    comment?: string,
+    photoUrl?: string | null,
+  ) {
     const review = await this.prisma.review.findUnique({
       where: { id: reviewId },
     });
@@ -92,7 +152,12 @@ export class ReviewsService {
 
     const updated = await this.prisma.review.update({
       where: { id: reviewId },
-      data: { rating, comment: comment?.trim() ? comment.trim() : null },
+      data: {
+        rating,
+        comment: comment?.trim() ? comment.trim() : null,
+        // undefined = no se tocó la foto; null/'' = se quitó
+        ...(photoUrl !== undefined ? { photoUrl: cleanPhoto(photoUrl) } : {}),
+      },
     });
 
     return { review: updated, summary: await this.summaryOf(review.productId) };
@@ -201,7 +266,17 @@ export class ReviewsService {
       _avg: { rating: true },
       _count: true,
     });
-    return { avg: agg._avg.rating ?? 0, count: agg._count };
+    return {
+      avg: agg._avg.rating ?? 0,
+      count: agg._count,
+      dist: await this.distOf(productId),
+    };
+  }
+
+  /** Nombre público del autor + si es del negocio (no se expone el rol). */
+  private publicUser(u: any) {
+    if (!u) return u;
+    return { id: u.id, fullName: u.fullName, isStaff: STAFF_ROLES.has(u.role) };
   }
 
   private mapReview(r: any) {
@@ -209,9 +284,10 @@ export class ReviewsService {
       id: r.id,
       rating: r.rating,
       comment: r.comment,
+      photoUrl: r.photoUrl ?? null,
       isHidden: r.isHidden,
       createdAt: r.createdAt,
-      user: r.user,
+      user: this.publicUser(r.user),
       replies: (r.replies ?? []).map((x: any) => this.mapReply(x)),
     };
   }
@@ -222,7 +298,7 @@ export class ReviewsService {
       comment: r.comment,
       isHidden: r.isHidden,
       createdAt: r.createdAt,
-      user: r.user,
+      user: this.publicUser(r.user),
     };
   }
 

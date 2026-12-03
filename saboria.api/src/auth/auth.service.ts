@@ -14,7 +14,7 @@ import { LoginDto } from './dto/login.dto';
 const BCRYPT_ROUNDS = 12;
 const CODE_TTL_MS = 15 * 60 * 1000;
 
-export type UserRole = 'cliente' | 'admin';
+export type UserRole = 'cliente' | 'admin' | 'mesero' | 'cocina' | 'caja';
 
 @Injectable()
 export class AuthService {

@@ -1,9 +1,37 @@
 <script setup>
+import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { confirmState, settleConfirm } from '../../stores/confirm.js'
 
+// Esc = cancelar, Enter = confirmar (aunque el foco no esté dentro del modal)
 function onKey(e) {
+  if (!confirmState.value.open) return
   if (e.key === 'Escape') settleConfirm(false)
+  else if (e.key === 'Enter') {
+    e.preventDefault()
+    settleConfirm(true)
+  }
 }
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  lockScroll(false)
+})
+
+// Mientras el modal está abierto la página no se desplaza y se quita la barra
+// de scroll (se compensa su ancho para que nada salte); así el fondo oscuro
+// cubre toda la ventana sin franjas blancas en los bordes.
+function lockScroll(on) {
+  const html = document.documentElement
+  if (on) {
+    const bar = window.innerWidth - html.clientWidth
+    html.style.overflow = 'hidden'
+    if (bar > 0) document.body.style.paddingRight = `${bar}px`
+  } else {
+    html.style.overflow = ''
+    document.body.style.paddingRight = ''
+  }
+}
+watch(() => confirmState.value.open, lockScroll)
 </script>
 
 <template>
@@ -11,29 +39,29 @@ function onKey(e) {
     <Transition name="modal">
       <div
         v-if="confirmState.open"
-        class="fixed inset-0 z-[70] flex items-center justify-center p-5"
+        class="fixed inset-0 z-[70] flex h-[100dvh] w-screen items-center justify-center p-5"
         role="dialog"
         aria-modal="true"
         :aria-label="confirmState.title"
-        @keydown="onKey"
       >
-        <!-- fondo negro translúcido con blur -->
+        <!-- fondo oscuro sólido (sin backdrop-blur: el blur se desvanece en
+             los bordes de la ventana y deja franjas claras) -->
         <div
-          class="absolute inset-0 bg-black/55 backdrop-blur-[3px]"
+          class="fixed inset-0 bg-[rgba(24,16,14,0.62)]"
           @click="settleConfirm(false)"
         />
         <div
-          class="relative w-full max-w-sm scale-100 rounded-3xl border border-ink/10 bg-white p-6 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.6)]"
+          class="modal-card relative w-full max-w-sm rounded-3xl border border-ink/10 bg-white p-6 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.6)]"
         >
           <div class="flex items-start gap-3">
             <span
-              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
-              :class="confirmState.danger ? 'bg-red-100 text-red-600' : 'bg-cream text-ink'"
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+              :class="confirmState.danger ? 'bg-red-100 text-red-600' : 'bg-brand/12 text-brand'"
             >
               <Icon
-                :icon="confirmState.danger ? 'carbon:warning-alt' : 'carbon:information'"
-                :width="20"
-                :height="20"
+                :icon="confirmState.icon || (confirmState.danger ? 'carbon:warning-alt' : 'carbon:information')"
+                :width="22"
+                :height="22"
               />
             </span>
             <div>
@@ -81,5 +109,11 @@ function onKey(e) {
 .modal-enter-from,
 .modal-leave-to {
   opacity: 0;
+}
+.modal-enter-active .modal-card {
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+.modal-enter-from .modal-card {
+  transform: translateY(12px) scale(0.96);
 }
 </style>

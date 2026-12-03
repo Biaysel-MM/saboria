@@ -24,7 +24,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
       type="button"
       aria-label="Volver arriba"
       title="Volver arriba"
-      class="fixed bottom-5 right-5 z-40 grid h-11 w-11 place-items-center rounded-full bg-ink text-cream shadow-[0_14px_32px_-10px_rgba(36,26,23,0.55)] transition-colors hover:bg-brand"
+      class="btn-raise fixed bottom-5 right-5 z-40 grid h-11 w-11 place-items-center rounded-full bg-ink text-cream shadow-[0_14px_32px_-10px_rgba(36,26,23,0.55)] transition-colors hover:bg-brand"
       @click="goTop"
     >
       <Icon icon="carbon:chevron-up" :width="20" :height="20" />

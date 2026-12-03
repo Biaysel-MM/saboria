@@ -3,7 +3,6 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth.js'
 import { notify } from '../stores/toasts.js'
-import ToastHost from '../components/admin/ToastHost.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -84,7 +83,6 @@ watch(
 
 <template>
   <div class="flex min-h-screen items-center justify-center bg-cream px-5">
-    <ToastHost />
     <div class="w-full max-w-md">
       <div class="mb-6 text-center">
         <span
@@ -141,7 +139,7 @@ watch(
         <button
           type="submit"
           :disabled="checking"
-          class="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-bold text-cream transition-all hover:bg-brand disabled:opacity-50"
+          class="btn-raise mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink py-3 text-sm font-bold text-cream transition-all hover:bg-brand disabled:opacity-50"
         >
           <Icon
             :icon="checking ? 'carbon:renew' : 'carbon:checkmark'"

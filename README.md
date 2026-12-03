@@ -6,6 +6,32 @@ Menú digital con comunidad para negocios de postres, desayunos, cafés y bebida
 
 La carta de papel funciona, pero se queda en la mesa. Los clientes ya pasan el día en redes sociales, así que el menú debería estar ahí: un sitio donde ver los productos con foto y precio, dejar reseñas, leer lo que opinan otros y volver la próxima vez. La idea es que entrar a la tienda (física o digital) se sienta como entrar a una pequeña red social del negocio, no como leer una lista de precios.
 
+## Flujo de cafetería (mesa → cocina → cuenta)
+
+Saboria ya no es solo un menú: también cubre el servicio en el local. El plan completo y su estado están en [PLAN-IMPLEMENTACION.md](PLAN-IMPLEMENTACION.md).
+
+| Quién | Dónde | Qué hace |
+|---|---|---|
+| Cliente en la mesa | `/mesa/:token` (QR de cada mesa) | Ve el menú (con "Agotado hoy"), pide con notas, sigue el estado, llama al mesero, pide y divide la cuenta, comparte su parte por WhatsApp |
+| Cliente con un enlace | `/cuenta/:token` | Su parte de la cuenta; al pagarse se vuelve comprobante de consumo |
+| Cualquiera | `/plano` | Mesas libres y ocupadas en vivo, más la vitrina del día |
+| Mostrador | `/pantalla` | TV con los números de pedido "preparando" y "listo" |
+| Cliente con cuenta | `/mis-beneficios` | Tarjeta de sellos y cupones |
+| Mesero | `/personal/salon` | Plano con alertas, abrir mesa, aprobar/rechazar pedidos con cambios, entregar, cobrar, cerrar |
+| Cocina / barra | `/personal/cocina` | Pedidos por estación: nuevo → preparando → listo |
+| Caja | `/personal/mostrador` | Pedidos para llevar con número, cobro y canje de cupones |
+| Personal | `/personal/disponibilidad` | Marcar agotados, "abrir el día" y subir la foto de la vitrina |
+| Dueño | `/admin/panel`, `/admin/mesas`, `/admin/beneficios` | Métricas, mesas con QR imprimible y plano editable, cupones |
+
+**Reglas clave**
+- Ver el menú es siempre público; **pedir** solo se puede desde el QR de una mesa. Si el mesero no abrió la mesa, todo pedido queda "pendiente" hasta que lo acepte (así no entran pedidos desde la casa). Además, hay un límite de pedidos por mesa.
+- Los pedidos con notas ("sin azúcar") pasan por el mesero. Si en *Textos del sitio → Operación* se elige "Todos los pedidos", pasan todos.
+- El pago se hace fuera de la app (efectivo, tarjeta o transferencia) y el mesero marca cada parte como pagada. El comprobante **no** es factura fiscal (NCF/e-CF).
+- La actualización en vivo es por consulta periódica cada 4–6 s.
+- Si cambias el rol de un usuario, debe volver a iniciar sesión.
+
+**Cuentas de prueba (seed)**: `admin@saboria.do / Saboria2026!` · `mesero@`, `cocina@`, `caja@saboria.do / Personal2026!`. El seed crea 8 mesas de ejemplo.
+
 ## Mejoras pendientes
 
 Lo que falta, por orden de urgencia. Ninguno bloquea el uso actual del sitio.
@@ -31,8 +57,8 @@ Se pide correo al registrar cuentas y no hay aviso de privacidad ni forma de que
 ### Envío de correo real
 El servicio de mail funciona en modo desarrollo (imprime el código de verificación en consola). Falta configurar SMTP para envío real.
 
-### fuera de alcance
-Carrito y checkout. El proyecto es un catálogo con contacto, no una tienda; si algún día se quiere vender en línea, `/producto/:id` ya es la base.
+### Fuera de alcance (por ahora)
+Pago en línea y pedidos para llevar desde casa con pago previo: necesitan un procesador de pagos local. Los pedidos en mesa y mostrador ya existen (ver "Flujo de cafetería").
 
 ## Hoja de ruta
 

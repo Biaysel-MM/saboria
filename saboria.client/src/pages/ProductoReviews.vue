@@ -5,8 +5,6 @@ import SiteHeader from '../components/SiteHeader.vue'
 import SiteFooter from '../components/SiteFooter.vue'
 import StarRating from '../components/StarRating.vue'
 import ReviewsPanel from '../components/ReviewsPanel.vue'
-import ToastHost from '../components/admin/ToastHost.vue'
-import ConfirmModal from '../components/admin/ConfirmModal.vue'
 import { categories, catalogReady, products, resolveImage } from '../data/products.js'
 
 /**
@@ -55,6 +53,12 @@ watch(
   { immediate: true },
 )
 
+/** ?calificar=4 → llega desde "¿Qué tal estuvo?" en la mesa: estrellas ya puestas. */
+const initialRating = computed(() => {
+  const n = parseInt(route.query.calificar, 10)
+  return n >= 1 && n <= 5 ? n : 0
+})
+
 function onSummary(s) {
   summary.value = s
 }
@@ -81,7 +85,7 @@ function onSummary(s) {
         </p>
         <button
           type="button"
-          class="mt-5 inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-sm font-bold text-cream transition-colors hover:bg-brand"
+          class="btn-raise mt-5 inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-sm font-bold text-cream transition-colors hover:bg-brand"
           @click="router.push('/')"
         >
           <Icon icon="carbon:home" :width="15" :height="15" />
@@ -150,6 +154,7 @@ function onSummary(s) {
           <ReviewsPanel
             :key="product.id"
             :product="product"
+            :initial-rating="initialRating"
             @summary="onSummary"
           />
         </section>
@@ -170,6 +175,4 @@ function onSummary(s) {
   </main>
 
   <SiteFooter />
-  <ConfirmModal />
-  <ToastHost />
 </template>

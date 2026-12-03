@@ -8,8 +8,13 @@ import {
   Post,
   Put,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { imageUploadOptions } from '../catalog/catalog.controller';
 import {
   IsIn,
   IsInt,
@@ -36,6 +41,12 @@ class CreateReviewDto {
   @IsString()
   @MaxLength(1000)
   comment?: string;
+
+  /** Foto ya subida con POST /reviews/photo ('' o null = sin foto). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  photoUrl?: string | null;
 }
 
 class UpdateReviewDto extends CreateReviewDto {}
@@ -87,7 +98,13 @@ export class ReviewsUserController {
     @Body() dto: CreateReviewDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.reviews.create(id, user.userId, dto.rating, dto.comment);
+    return this.reviews.create(
+      id,
+      user.userId,
+      dto.rating,
+      dto.comment,
+      dto.photoUrl,
+    );
   }
 
   /** Edita una reseña propia por id. */
@@ -97,7 +114,21 @@ export class ReviewsUserController {
     @Body() dto: UpdateReviewDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.reviews.update(id, user.userId, dto.rating, dto.comment);
+    return this.reviews.update(
+      id,
+      user.userId,
+      dto.rating,
+      dto.comment,
+      dto.photoUrl,
+    );
+  }
+
+  /** Sube la foto de una reseña (máx. 5 MB) y devuelve su URL. */
+  @Post('reviews/photo')
+  @UseInterceptors(FileInterceptor('file', imageUploadOptions))
+  uploadPhoto(@UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException('No llegó ninguna imagen');
+    return { url: `/uploads/${file.filename}` };
   }
 
   /** Responde a una reseña (plano, un solo nivel; varias permitidas). */

@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { api } from '../../services/api.js'
 import { loadCatalog } from '../../data/products.js'
+import { confirmAction } from '../../stores/confirm.js'
 import { notify } from '../../stores/toasts.js'
 import { loadAdmin, settings, busy } from '../../stores/admin.js'
 
@@ -55,11 +56,48 @@ const GROUPS = [
       { key: 'email', label: 'Correo', type: 'input' },
     ],
   },
+  {
+    title: 'Marca del negocio',
+    icon: 'carbon:store',
+    fields: [
+      { key: 'businessName', label: 'Nombre del negocio', type: 'input' },
+      { key: 'brandColor', label: 'Color principal', type: 'color' },
+      { key: 'logoUrl', label: 'URL del logo (opcional, /uploads/... o https://...)', type: 'input' },
+      { key: 'whatsapp', label: 'WhatsApp (solo dígitos, ej. 18095551234)', type: 'input' },
+    ],
+  },
+  {
+    title: 'Operación del local',
+    icon: 'carbon:restaurant',
+    fields: [
+      {
+        key: 'orderApproval',
+        label: '¿Qué pedidos revisa el mesero?',
+        type: 'select',
+        options: [
+          { value: 'special', label: 'Solo los que traen cambios o vienen de mesas sin abrir' },
+          { value: 'all', label: 'Todos los pedidos' },
+        ],
+      },
+      { key: 'tipOptions', label: 'Propinas sugeridas (%) separadas por coma', type: 'input' },
+      { key: 'serviceChargePct', label: 'Cargo por servicio % (0 = no aplica)', type: 'number', min: 0, max: 30 },
+    ],
+  },
+  {
+    title: 'Fidelidad',
+    icon: 'carbon:gift',
+    fields: [
+      { key: 'loyaltyEnabled', label: 'Tarjeta de sellos activa', type: 'checkbox' },
+      { key: 'loyaltyGoal', label: 'Sellos para el premio', type: 'number', min: 1, max: 50 },
+      { key: 'loyaltyReward', label: 'Premio', type: 'input' },
+    ],
+  },
 ]
 
 const savedAt = ref(null)
 
 async function save() {
+  if (!(await confirmAction('¿Guardar los cambios? Se publican de inmediato en el sitio.', 'Guardar textos', 'Guardar', 'carbon:save'))) return
   busy.value = true
   try {
     await api.put('/admin/settings', settings.value)
@@ -114,7 +152,7 @@ const emailHref = computed(() => `mailto:${settings.value.email || ''}`)
         </p>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-full bg-ink px-6 py-2.5 text-sm font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
+          class="btn-raise inline-flex items-center gap-1.5 rounded-full bg-ink px-6 py-2.5 text-sm font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
           :disabled="busy"
           @click="save"
         >
@@ -156,6 +194,22 @@ const emailHref = computed(() => `mailto:${settings.value.email || ''}`)
                 rows="2"
                 class="mt-1.5 w-full rounded-xl border border-ink/15 px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-brand"
               />
+              <select
+                v-else-if="f.type === 'select'"
+                v-model="settings[f.key]"
+                class="mt-1.5 w-full rounded-xl border border-ink/15 px-3.5 py-2.5 text-sm outline-none focus:border-brand"
+              >
+                <option v-for="o in f.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+              </select>
+              <input
+                v-else-if="f.type === 'color'"
+                v-model="settings[f.key]"
+                type="color"
+                class="mt-1.5 h-10 w-20 rounded-xl border border-ink/15"
+              />
+              <label v-else-if="f.type === 'checkbox'" class="mt-1.5 inline-flex items-center gap-2 text-sm">
+                <input v-model="settings[f.key]" type="checkbox" /> Sí
+              </label>
               <input
                 v-else-if="f.type === 'number'"
                 v-model.number="settings[f.key]"
@@ -176,7 +230,7 @@ const emailHref = computed(() => `mailto:${settings.value.email || ''}`)
         <div class="flex justify-end lg:hidden">
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full bg-ink px-6 py-3 text-sm font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
+            class="btn-raise inline-flex items-center gap-1.5 rounded-full bg-ink px-6 py-3 text-sm font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
             :disabled="busy"
             @click="save"
           >

@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StarRating from './StarRating.vue'
 import { api } from '../services/api.js'
@@ -7,6 +7,7 @@ import { notify } from '../stores/toasts.js'
 import { useAuth } from '../stores/auth.js'
 import { askConfirm } from '../stores/confirm.js'
 import { formatDate, nameInitial } from '../utils/format.js'
+import { siteTexts } from '../data/products.js'
 
 /**
  * Una reseña con sus respuestas recogidas: la lista sale cerrada y se
@@ -27,6 +28,12 @@ const showReplies = ref(false)
 const replying = ref(false)
 const replyText = ref('')
 const replyBusy = ref(false)
+
+/** Las respuestas del local van siempre a la vista y destacadas; las demás, plegadas. */
+const staffReplies = computed(() => (props.review.replies || []).filter((r) => r.user?.isStaff))
+const otherReplies = computed(() => (props.review.replies || []).filter((r) => !r.user?.isStaff))
+const businessName = computed(() => siteTexts.businessName || 'el local')
+const zoom = ref(false)
 
 const isMine = () => !!user.value && props.review.user?.id === user.value.id
 
@@ -98,6 +105,14 @@ async function deleteReply(rep) {
         >
           Tu reseña
         </span>
+        <span
+          v-if="review.verified"
+          class="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-emerald-700"
+          title="Pidió este producto en el local"
+        >
+          <Icon icon="carbon:checkmark-filled" :width="11" :height="11" />
+          Pidió aquí
+        </span>
       </span>
       <span class="flex shrink-0 items-center gap-1">
         <span class="mr-1 text-xs text-ink/40">{{ formatDate(review.createdAt) }}</span>
@@ -132,9 +147,65 @@ async function deleteReply(rep) {
       {{ review.comment }}
     </p>
 
+    <button
+      v-if="review.photoUrl"
+      type="button"
+      class="mt-3 block overflow-hidden rounded-xl ring-1 ring-ink/10 transition hover:ring-brand"
+      aria-label="Ver foto en grande"
+      @click="zoom = true"
+    >
+      <img :src="review.photoUrl" alt="Foto del cliente" loading="lazy" class="h-32 w-32 object-cover sm:h-40 sm:w-40" />
+    </button>
+    <Teleport to="body">
+      <div
+        v-if="zoom"
+        class="fixed inset-0 z-[80] flex items-center justify-center bg-[rgba(24,16,14,0.85)] p-5"
+        role="dialog"
+        aria-label="Foto de la reseña"
+        @click="zoom = false"
+      >
+        <img :src="review.photoUrl" alt="Foto del cliente" class="max-h-[85vh] max-w-full rounded-2xl object-contain shadow-2xl" />
+        <button
+          type="button"
+          class="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white text-ink"
+          aria-label="Cerrar foto"
+        >
+          <Icon icon="carbon:close" :width="20" :height="20" />
+        </button>
+      </div>
+    </Teleport>
+
+    <!-- respuesta del local: siempre visible y destacada -->
+    <div
+      v-for="rep in staffReplies"
+      :key="rep.id"
+      class="mt-3 rounded-2xl border-l-4 border-brand bg-brand/8 px-3.5 py-2.5"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold text-brand">
+          <Icon icon="carbon:store" :width="14" :height="14" />
+          Respuesta de {{ businessName }}
+        </span>
+        <span class="flex items-center gap-1">
+          <span class="text-[10px] text-ink/40">{{ formatDate(rep.createdAt) }}</span>
+          <button
+            v-if="user && rep.user?.id === user.id"
+            type="button"
+            class="grid h-6 w-6 place-items-center rounded-lg text-ink/35 transition-colors hover:bg-white hover:text-red-600"
+            aria-label="Eliminar respuesta"
+            title="Eliminar"
+            @click="deleteReply(rep)"
+          >
+            <Icon icon="carbon:trash-can" :width="12" :height="12" />
+          </button>
+        </span>
+      </div>
+      <p class="mt-1 break-words text-sm leading-relaxed text-ink/80">{{ rep.comment }}</p>
+    </div>
+
     <!-- respuestas: plegadas por defecto (estilo mensaje, un solo nivel) -->
     <button
-      v-if="review.replies?.length"
+      v-if="otherReplies.length"
       type="button"
       class="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-ink/45 transition-colors hover:text-brand mr-2"
       :aria-expanded="showReplies"
@@ -145,12 +216,12 @@ async function deleteReply(rep) {
         :width="14"
         :height="14"
       />
-      {{ review.replies.length }}
-      {{ review.replies.length === 1 ? 'respuesta' : 'respuestas' }}
+      {{ otherReplies.length }}
+      {{ otherReplies.length === 1 ? 'respuesta' : 'respuestas' }}
     </button>
 
-    <ul v-if="review.replies?.length && showReplies" class="mt-3 space-y-2 border-t border-ink/8 pt-3">
-      <li v-for="rep in review.replies" :key="rep.id" class="flex items-start gap-2">
+    <ul v-if="otherReplies.length && showReplies" class="mt-3 space-y-2 border-t border-ink/8 pt-3">
+      <li v-for="rep in otherReplies" :key="rep.id" class="flex items-start gap-2">
         <span
           class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand/15 text-[11px] font-bold text-brand"
         >
@@ -206,7 +277,7 @@ async function deleteReply(rep) {
           <button
             type="button"
             :disabled="replyBusy || !replyText.trim()"
-            class="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-xs font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
+            class="btn-raise inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-1.5 text-xs font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
             @click="sendReply"
           >
             <Icon

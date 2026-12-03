@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../services/api.js'
 import { resolveImage, loadCatalog } from '../../data/products.js'
+import { confirmAction } from '../../stores/confirm.js'
 import { notify } from '../../stores/toasts.js'
 import {
   loadAdmin,
@@ -35,6 +36,7 @@ const emptyProduct = () => ({
   categoryId: null,
   isFeatured: true,
   isActive: true,
+  station: 'cocina',
 })
 
 const form = ref(emptyProduct())
@@ -67,6 +69,7 @@ onMounted(async () => {
       categoryId: p.categoryId ?? null,
       isFeatured: p.isFeatured,
       isActive: p.isActive,
+      station: p.station || 'cocina',
     }
   } else {
     form.value.categoryId = categories.value[0]?.id ?? null
@@ -211,6 +214,7 @@ async function save() {
     notify('warn', 'El nombre es obligatorio')
     return
   }
+  if (!(await confirmAction(editingId.value ? `¿Guardar los cambios de "${form.value.name.trim()}"?` : `¿Crear el producto "${form.value.name.trim()}"?`, editingId.value ? 'Guardar cambios' : 'Crear', editingId.value ? 'Guardar' : 'Crear', 'carbon:save'))) return
   if (!form.value.categoryId) {
     notify('warn', 'La categoría es obligatoria')
     return
@@ -229,6 +233,7 @@ async function save() {
       imageUrl: form.value.imageUrl || null,
       isFeatured: form.value.isFeatured,
       isActive: form.value.isActive,
+      station: form.value.station,
     }
     if (editingId.value) {
       await api.put(`/admin/products/${editingId.value}`, payload)
@@ -279,7 +284,7 @@ function cancel() {
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-full bg-ink px-6 py-2.5 text-sm font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
+          class="btn-raise inline-flex items-center gap-1.5 rounded-full bg-ink px-6 py-2.5 text-sm font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
           :disabled="busy || uploading"
           @click="formEl?.requestSubmit()"
         >
@@ -336,7 +341,7 @@ function cancel() {
             </p>
             <button
               type="button"
-              class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-xs font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
+              class="btn-raise mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-xs font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
               :disabled="uploading"
               @click="fileInput?.click()"
             >
@@ -492,6 +497,13 @@ function cancel() {
                 class="h-4 w-4 accent-brand"
               />
               Visible en el sitio
+            </label>
+            <label class="flex items-center gap-2 text-sm font-semibold">
+              Se prepara en
+              <select v-model="form.station" class="rounded-full border border-ink/15 px-3 py-1 text-sm">
+                <option value="cocina">Cocina</option>
+                <option value="barra">Barra (bebidas)</option>
+              </select>
             </label>
           </div>
         </div>

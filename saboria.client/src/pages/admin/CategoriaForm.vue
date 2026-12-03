@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../../services/api.js'
 import { resolveImage, loadCatalog } from '../../data/products.js'
+import { confirmAction } from '../../stores/confirm.js'
 import { notify } from '../../stores/toasts.js'
 import {
   loadAdmin,
@@ -85,6 +86,7 @@ async function save() {
     notify('warn', 'El nombre es obligatorio')
     return
   }
+  if (!(await confirmAction(editingId.value ? `¿Guardar los cambios de "${form.value.name.trim()}"?` : `¿Crear la categoría "${form.value.name.trim()}"?`, editingId.value ? 'Guardar cambios' : 'Crear', editingId.value ? 'Guardar' : 'Crear', 'carbon:save'))) return
   busy.value = true
   try {
     const payload = {
@@ -142,7 +144,7 @@ function cancel() {
         </button>
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-full bg-ink px-6 py-2.5 text-sm font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
+          class="btn-raise inline-flex items-center gap-1.5 rounded-full bg-ink px-6 py-2.5 text-sm font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
           :disabled="busy || uploading"
           @click="formEl?.requestSubmit()"
         >
@@ -185,7 +187,7 @@ function cancel() {
           <div class="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
+              class="btn-raise inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-bold text-cream transition-colors hover:bg-brand disabled:opacity-50"
               :disabled="uploading"
               @click="fileInput?.click()"
             >
