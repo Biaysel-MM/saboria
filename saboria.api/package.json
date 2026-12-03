@@ -13,7 +13,9 @@
     "build": "prisma generate && nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:prod": "node dist/main"
+    "start:prod": "node dist/main",
+    "test": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/*.test.ts",
+    "test:e2e": "node test/run-e2e.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

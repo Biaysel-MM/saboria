@@ -217,6 +217,21 @@ desde QR de mesa (o mostrador).
       2D: proporción del tablero = W/D.
 - [ ] Pendiente: local sin terraza (hoy la terraza mínima es 3 m).
 
+## Pruebas automáticas (2026-12-03)
+
+Sin dependencias nuevas: runner integrado de Node 24 (`node --test`, ejecuta TS directo).
+
+| Comando | Qué prueba |
+|---|---|
+| `saboria.client`: `npm test` | Reglas del plano (`floorLayout.js`): áreas, mostrador/plantas/puerta, arrastre sin encimar, `arrange`, "no cabe", tamaño del local. 9 pruebas. |
+| `saboria.api`: `npm test` | `floor.util.ts`: reparto de la cuenta (`distribute`), estados del pedido, tokens y cupones. 5 pruebas. |
+| `saboria.api`: `npm run test:e2e` | Punta a punta contra la base **`<base>_test`** (se borra y se recrea; se niega si el nombre no termina en `_test`), API en el puerto 3099: permisos, pedido por QR → mesero → cocina → entrega, cuenta (iguales/montos/persona), no cerrar sin cobrar, cobro y sello, cupón por meta y canje único, reseñas ("Pidió aquí", foto, respuesta del local), mostrador. 13 pruebas. `--no-build` para no recompilar. |
+
+- Se comprobó que las pruebas fallan si se rompe una regla (pedido recibido → entregado).
+- Arreglo hallado por las pruebas: el choque entre cajas ahora tolera redondeo (`EPS`),
+  tocarse justo en el borde ya no cuenta como choque.
+- Pendiente: pruebas del cliente en navegador (Playwright) para el carrito y los modales.
+
 ## Ideas para seguir (no hechas)
 - Pantallas de Disponibilidad, Mostrador y Beneficios: el backend está probado, pero en
   el navegador solo se revisó que compilen (falta una pasada visual).

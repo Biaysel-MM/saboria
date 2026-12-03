@@ -109,7 +109,9 @@ export const mToPct = (x, z) => ({
 
 const clamp = (v, a, b) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)))
 
-const hits = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
+// tocarse justo en el borde no cuenta como choque (tolerancia por redondeo)
+const EPS = 1e-6
+const hits = (a, b) => a.x0 < b.x1 - EPS && a.x1 > b.x0 + EPS && a.z0 < b.z1 - EPS && a.z1 > b.z0 + EPS
 const boxOf = (x, z, d) => ({ x0: x - d.extW, x1: x + d.extW, z0: z - d.extD, z1: z + d.extD })
 
 /** Deja la mesa dentro de su área y fuera del mostrador y las plantas. */

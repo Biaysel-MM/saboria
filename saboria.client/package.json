@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
     "predev": "node scripts/gen-icons.mjs",
     "dev": "vite",
     "prebuild": "node scripts/gen-icons.mjs",
