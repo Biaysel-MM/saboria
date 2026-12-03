@@ -279,12 +279,15 @@ const tileBg = 'linear-gradient(rgba(110,90,70,.3) 1px, transparent 1px), linear
           outlineOffset: '3px',
         }"
       >
-        <span class="leading-tight text-[#fffaf3] drop-shadow">
-          <b class="block font-display" :class="pxm < 30 ? 'text-sm' : 'text-lg'">{{ t.number }}</b>
-          <span v-if="pxm >= 36 && tableDims(t).halfD * 2 * pxm > 44" class="block max-w-[90px] truncate px-1 text-[9px] font-semibold opacity-90">
-            {{ captionOf ? captionOf(t) : `${t.seats} pers.` }}
-          </span>
-        </span>
+        <b class="font-display leading-none text-[#fffaf3] drop-shadow" :class="pxm < 30 ? 'text-sm' : 'text-lg'">{{ t.number }}</b>
+      </span>
+      <!-- etiqueta fuera de la mesa, sobre el borde de abajo del halo (nunca se corta) -->
+      <span
+        v-if="pxm >= 24"
+        class="pointer-events-none absolute left-1/2 z-10 max-w-[150px] -translate-x-1/2 -translate-y-1/2 truncate whitespace-nowrap rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-ink/75 shadow-[0_2px_6px_-2px_rgba(36,26,23,.45)] ring-1 ring-ink/10"
+        :style="{ top: `calc(100% + ${0.6 * pxm}px)` }"
+      >
+        {{ captionOf ? captionOf(t) : `${t.seats} pers.` }}
       </span>
     </div>
   </div>
